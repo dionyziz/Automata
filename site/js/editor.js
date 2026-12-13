@@ -17,6 +17,8 @@ NFAEditor.prototype = {
     transitionToChangeName: false,
     mode: 'moveState',
     selectedRectStates: false,
+    clipboard: null,
+    pasteCount: 0,
     shiftPressed: false,
     setRun: function ( mode ) {
         this.nfa.emit( 'removeprevstep' );
@@ -590,6 +592,44 @@ NFAEditor.prototype = {
             }
         } );
         document.onkeydown = function( e ) {
+            var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+            if ( ( e.ctrlKey || e.metaKey ) && tag !== 'INPUT' && tag !== 'TEXTAREA' ) {
+                if ( e.keyCode === 67 ) { // Ctrl+C / Cmd+C
+                    var selectedIds = [];
+                    if ( self.isSelectedRect() ) {
+                        for ( var sid in self.selectedRectStates ) {
+                            if ( self.selectedRectStates[ sid ] ) {
+                                selectedIds.push( sid );
+                            }
+                        }
+                    }
+                    else if ( self.selectedElement && self.selectedElement[ 0 ] == 'state' ) {
+                        selectedIds.push( self.selectedElement[ 1 ] );
+                    }
+                    var copied = AutomataClipboard.copySelection( selectedIds, nfa, nfaview );
+                    if ( copied ) {
+                        self.clipboard = copied;
+                        self.pasteCount = 0;
+                    }
+                    return;
+                }
+                if ( e.keyCode === 86 && self.clipboard ) { // Ctrl+V / Cmd+V
+                    e.preventDefault();
+                    ++self.pasteCount;
+                    var offset = { x: 40 * self.pasteCount, y: 40 * self.pasteCount };
+                    var pastedIds = AutomataClipboard.pasteClipboard( self.clipboard, nfa, nfaview, offset, Vector );
+                    if ( pastedIds.length > 0 ) {
+                        self.elementDeselected();
+                        self.selectedRectStates = {};
+                        renderer.selectedStates = {};
+                        for ( var i = 0; i < pastedIds.length; ++i ) {
+                            self.selectedRectStates[ pastedIds[ i ] ] = true;
+                            renderer.selectedStates[ pastedIds[ i ] ] = true;
+                        }
+                    }
+                    return;
+                }
+            }
             switch ( e.keyCode ) {
                 case 46: // delete
                     if ( self.isSelectedRect() ) {
